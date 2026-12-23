@@ -58,7 +58,7 @@ enum class AppTab(
 ) {
     RADIO("电台", "声视界", "收藏置顶 · 网络电视与收音机", R.drawable.ic_radio),
     DISCOVER("发现", "发现电台", "radioinfo.duckdns.org · 搜索后勾选再添加", R.drawable.ic_search),
-    TV("电视", "网络电视", "Famelack · 选中频道自动全屏", R.drawable.ic_tv)
+    TV("电视", "网络电视", "Famelack · 网络电视", R.drawable.ic_tv)
 }
 
 private val ArtworkPalettes = listOf(
@@ -512,34 +512,5 @@ fun StationRow(
                 )
             }
         }
-    }
-}
-
-@Composable
-fun ExitFullscreenButton(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier
-            .clip(RoundedCornerShape(50))
-            .background(Color(0xCC0B0F14))
-            .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(50))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            painter = painterResource(R.drawable.ic_close),
-            contentDescription = null,
-            tint = Color.White,
-            modifier = Modifier.size(16.dp)
-        )
-        Spacer(Modifier.width(5.dp))
-        Text(
-            text = "退出全屏",
-            style = MaterialTheme.typography.labelMedium,
-            color = Color.White
-        )
     }
 }

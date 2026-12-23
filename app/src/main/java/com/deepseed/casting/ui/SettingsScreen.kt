@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -28,6 +30,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.deepseed.casting.R
@@ -49,25 +53,28 @@ import com.deepseed.casting.data.StationRepository
 
 enum class SettingsPage {
     MENU,
-    IMPORT
+    IMPORT,
+    DIAGNOSTICS
 }
 
 @Composable
 fun SettingsScreen(
     settings: AppSettings,
     page: SettingsPage,
+    tvController: TvWebController,
     onPageChange: (SettingsPage) -> Unit,
     onClose: () -> Unit,
     onSave: (String, String) -> Unit,
     onAdd: (List<ParsedStation>) -> AddSummary,
     onFetchRemote: suspend (String) -> Result<String>,
     onOpenRadio: () -> Unit,
+    onOpenTv: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var editingUrls by remember { mutableStateOf(false) }
 
     BackHandler(enabled = !editingUrls) {
-        if (page == SettingsPage.IMPORT) onPageChange(SettingsPage.MENU) else onClose()
+        if (page == SettingsPage.MENU) onClose() else onPageChange(SettingsPage.MENU)
     }
 
     Box(
@@ -77,19 +84,19 @@ fun SettingsScreen(
             .windowInsetsPadding(WindowInsets.safeDrawing)
     ) {
         Column(Modifier.fillMaxWidth()) {
-            SettingsTopBar(
-                title = if (page == SettingsPage.IMPORT) "导入广播源" else "设置",
-                subtitle = if (page == SettingsPage.IMPORT) {
-                    "粘贴文本自动解析，追加到电台列表末尾"
-                } else {
-                    "服务地址与导入"
+                SettingsTopBar(
+                title = when (page) {
+                    SettingsPage.IMPORT -> "导入广播源"
+                    SettingsPage.DIAGNOSTICS -> "电视页诊断"
+                    SettingsPage.MENU -> "设置"
+                },
+                subtitle = when (page) {
+                    SettingsPage.IMPORT -> "粘贴文本自动解析，追加到电台列表末尾"
+                    SettingsPage.DIAGNOSTICS -> "WebView 状态、页面快照与连接测试"
+                    SettingsPage.MENU -> "服务地址、导入与电视页诊断"
                 },
                 onBack = {
-                    if (page == SettingsPage.IMPORT) {
-                        onPageChange(SettingsPage.MENU)
-                    } else {
-                        onClose()
-                    }
+                    if (page == SettingsPage.MENU) onClose() else onPageChange(SettingsPage.MENU)
                 }
             )
             when (page) {
@@ -102,6 +109,7 @@ fun SettingsScreen(
                     SettingsMenu(
                         settings = settings,
                         onImport = { onPageChange(SettingsPage.IMPORT) },
+                        onDiagnostics = { onPageChange(SettingsPage.DIAGNOSTICS) },
                         onEditUrls = { editingUrls = true },
                         modifier = Modifier
                             .fillMaxHeight()
@@ -126,6 +134,21 @@ fun SettingsScreen(
                             .fillMaxWidth()
                     )
                 }
+
+                SettingsPage.DIAGNOSTICS -> Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentAlignment = Alignment.TopCenter
+                ) {
+                    TvDiagnosticsContent(
+                        controller = tvController,
+                        onOpenTv = onOpenTv,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .widthIn(max = 780.dp)
+                    )
+                }
             }
         }
     }
@@ -140,6 +163,7 @@ fun SettingsScreen(
             }
         )
     }
+
 }
 
 @Composable
@@ -181,6 +205,7 @@ private fun SettingsTopBar(
 private fun SettingsMenu(
     settings: AppSettings,
     onImport: () -> Unit,
+    onDiagnostics: () -> Unit,
     onEditUrls: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -211,6 +236,13 @@ private fun SettingsMenu(
             actionLabel = "编辑",
             onClick = onEditUrls
         )
+        SettingsMenuRow(
+            icon = R.drawable.ic_diagnostics,
+            title = "电视页诊断",
+            subtitle = "WebView 版本、页面状态、控制台与连接测试",
+            actionLabel = "进入",
+            onClick = onDiagnostics
+        )
         Spacer(Modifier.height(2.dp))
         Text(
             text = "修改后立即生效。Famelack 页面在「电视」页加载；RadioInfo 用于「发现」页搜索。",
@@ -219,7 +251,7 @@ private fun SettingsMenu(
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            text = "声视界 1.1.0 · 后台播放 / 发现搜索勾选 / 设置内导入 / Pad 自适应",
+            text = "声视界 1.1.4 · 电视后台播放 / 页面保活 / WebView 返回 / 设置内诊断",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

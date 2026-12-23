@@ -29,12 +29,14 @@ interface FullscreenHost {
     val customViewVisible: StateFlow<Boolean>
     fun showCustomView(view: View, callback: WebChromeClient.CustomViewCallback)
     fun hideCustomView()
-    /** Compose 侧请求/释放沉浸式全屏（播放页、网页自动全屏）。 */
+    /** Compose 侧请求/释放沉浸式全屏（目前仅电台播放页使用）。 */
     fun setComposeImmersive(enabled: Boolean)
     /**
      * 网页端进入/退出 famelack 的播放器状态（html.video-open）。
      * 手机端只在播放器打开时允许横屏，其余时间保持竖屏，避免站点显示
      * "Turn your phone upright to continue" 的竖屏引导遮罩。
+     * App 不再因为点击频道/开始播放而自动隐藏标题栏或进入沉浸式全屏；
+     * 站点自己的全屏按钮仍通过 onShowCustomView 进入原生全屏。
      */
     fun setWebVideoOpen(open: Boolean)
 }

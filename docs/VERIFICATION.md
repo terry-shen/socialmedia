@@ -1,6 +1,8 @@
-# 验证记录（声视界 1.1.0）
+# 验证记录（声视界 1.1.4）
 
-验证日期：2026-12-22（1.0.0 主流程）；2026-12-23（1.0.1 方向引导修复、1.1.0 功能验证）
+验证日期：2026-12-22（1.0.0 主流程）；2026-12-23（1.0.1 方向引导修复、1.1.0 功能验证、1.1.4 电视页保活/后台播放/历史返回/取消自动全屏/诊断迁移验证）
+
+> 说明：3.3、3.5.2、3.5.4 等小节保留的是 1.0.x/1.1.0 历史行为（自动全屏、电视不后台、设置页销毁电视页），这些行为已在 1.1.4 取消或改变；当前行为与验证见 3.6。
 
 ## 1. 构建环境
 
@@ -26,18 +28,18 @@
 # BUILD SUCCESSFUL
 ```
 
-APK：
+APK（1.1.4）：
 
-- 路径：`dist/shengshijie-1.1.0-debug.apk`
-- 大小：14,335,025 字节
-- SHA-256：`A7FC4BACD69E5D4C4C9EDD1FA5999AE147FEEAD78ADF696736C9247FB76DB2C9`
+- 路径：`dist/shengshijie-1.1.4-debug.apk`
+- 大小：14,455,707 字节
+- SHA-256：`B8C963232F0FADA493A35808CF987D4B94A995FB25563740CDF79EE3098B964C`
 - 签名：APK Signature Scheme v2 验证通过（仓库内调试签名）
-- badging：`package com.deepseed.casting`，`versionCode 3`，`versionName 1.1.0`，`minSdk 26`，`targetSdk 34`，`application-label 声视界`
+- badging：`package com.deepseed.casting`，`versionCode 7`，`versionName 1.1.4`，`minSdk 26`，`targetSdk 34`，`application-label 声视界`
 - 权限：`INTERNET`、`ACCESS_NETWORK_STATE`、`WAKE_LOCK`、`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_MEDIA_PLAYBACK`、`POST_NOTIFICATIONS`（及 AndroidX 自动生成的动态接收器权限）
 
 ## 2. JVM 单元测试
 
-执行结果（1.1.0 重新执行）：**34 个用例，0 失败，1 跳过**（跳过项为默认关闭的第三方站点联调用例）。
+执行结果（1.1.4 重新执行）：**39 个用例，0 失败，1 跳过**（跳过项为默认关闭的第三方站点联调用例）。
 
 | 测试类 | 用例数 | 结果 | 覆盖点 |
 | --- | --- | --- | --- |
@@ -47,6 +49,8 @@ APK：
 | `RadioInfoParserTest` | 4 | 通过 | 真实抓取的 30 条 ReelAudio `jazz` 结果、实体/单引号属性、非 HTTP 过滤与去重、空页面 |
 | `RadioInfoClientTest` | 2 | 1 通过 / 1 跳过 | 非法 baseUrl 拒绝；真实站点搜索（`LIVE_RADIOINFO_TEST=1` 时才执行） |
 | `DiscoverSelectionTest` | 4 | 通过 | 结果内规范化 URL 去重、已有列表标记、不同名称同 URL 仍算重复、只返回已勾选且可添加的候选、默认端口与根路径归一化 |
+| `WebViewCompatTest` | 2 | 通过 | Chrome 兼容 UA 去除 `wv`/`Version/4.0` 并保留 Chrome 版本 |
+| `WebViewDiagnosticsTest` | 3 | 通过 | 页面快照解析（含 viewport/#app-content 高度）、空白页判定、原生探测结果摘要 |
 
 测试快照文件：`app/src/test/resources/radioinfo_search_jazz.html`（真实站点 `/search?name=jazz` 结果，30 行）。
 
@@ -250,10 +254,32 @@ node tools\famelack-test-server.js
 - [设置内导入页](../docs/screenshots/phone-settings-import.png)
 - [发现页勾选弹窗](../docs/screenshots/phone-discover-selection.png)
 
+### 3.6 1.1.4 验证：页面保活、后台播放、历史返回、取消自动全屏与诊断迁移
+
+**环境与说明**：Android 17 / Pixel_10（1080×2424 @ 420dpi，WebView 145.0.7632.218）。本环境无法直连 `famelack.com`；1.1.4 又移除了 App 内 WebView 代理。实测中系统的 HTTP 代理设置不会进入 Android WebView（原生 `HttpURLConnection` 探测可走系统代理并返回 HTTP 200，但 WebView 仍超时），因此 1.1.4 的页面行为用本地测试服务器 `tools/famelack-test-server.js` 验证；真实 `famelack.com` 的主页失败提示用站点不可达场景验证。手机上的系统 VPN/魔法上网路径仍需真机复测。
+
+| 检查项 | 结果与证据 |
+| --- | --- |
+| 首次进入才加载 | 冷启动停在电台页时不创建电视 WebView；点「电视」后加载 `http://10.0.2.2:8765/`，uiautomator 可见 `CastWave TV Test`、`Play Channel`。 |
+| 跨页签/设置/后台保活 | 播放后切到电台再回电视，页面仍为同一 WebView，CDP 的 `audio.currentTime` 从 28 秒继续到 51 秒；打开设置再关闭，页面标题/历史内容仍在，未重载；按 Home 后 WebView 目标仍存在，音频 `paused=false`、`currentTime` 继续增长（`document.hidden=true`）。 |
+| 电视后台播放 | 点 `Play Channel` 后 `dumpsys activity services` 出现 `com.deepseed.casting/.player.TvPlaybackService`，`isForeground=true`、媒体播放类型前台通知常驻；按 Home 后音频仍继续。 |
+| 后台服务停止 | 启动本地电台 `Test Radio` 后，`TvPlaybackService` 从服务列表消失；返回电视页，CDP 显示 `audio.paused=true`。 |
+| WebView 历史返回 | 通过 CDP `history.pushState` 增加历史项后按系统返回，页面 URL 从 `?history=1` 回到 `/`，App 未退出；再次按返回，弹出「退出声视界？」确认框。 |
+| 退出确认 | 点「退出」后 App 进程结束，`TvPlaybackService` 不再运行；取消路径保留页面/播放（退出框显示「继续浏览」）。 |
+| 取消自动全屏 | 点击 `Play Channel` 后标题「网络电视」与底部「电台/发现/电视」仍在；没有「退出全屏」浮层；电视前台服务启动。Pad 同样保持侧边栏和标题栏。 |
+| 设置内诊断 | 设置主菜单出现「电视页诊断」，原电视页顶栏只剩「刷新」「设置」；从未进入电视页时诊断页显示「尚未打开电视页」与「前往电视页」；进入后显示 WebView 版本、当前 URL、`readyState`、`#app-content` 高度等；「测试连接」得到 `famelack.com` HTTP 200 / 143,874 字节、`data.famelack.com` HTTP 200 / 37,665 字节。 |
+| 魔法上网弹窗 | 真实 `https://famelack.com/` 在本环境失败后，uiautomator 显示标题「看电视需要魔法上网」、正文、「魔法/VPN」「打开系统设置」「关闭」「重试」。点击「魔法/VPN」后顶层 Activity 变为 `com.android.chrome/.ChromeTabbedActivity`，`dumpsys` 的 Intent 为 `ACTION_VIEW`、`dat=https://www.xmrth.lol/auth/register?code=aukx`，确认由系统浏览器打开。 |
+| 代理移除 | `app/src` 中已无 `WebViewProxy`、`ProxyController`、`androidx.webkit` 等引用；`app/build.gradle.kts` 移除 WebKit 依赖；设置菜单无代理入口，旧偏好清理代码保留。 |
+| Pad 布局 | 在 Pixel_10 上用 `wm size 1600x2560` + `wm density 320`（约 800dp 宽）模拟 Pad：主导航为左侧栏，电视页占单一主内容区；播放时侧边栏与标题栏仍显示；切到电台再回电视，页面和音频继续（CDP `currentTime` 13.7 秒），未重载。 |
+| 单测与构建 | `:app:assembleDebug :app:testDebugUnitTest` 成功；39 个用例、0 失败、1 跳过。 |
+| APK | `dist/shengshijie-1.1.4-debug.apk`；14,455,707 字节；SHA-256 `B8C963232F0FADA493A35808CF987D4B94A995FB25563740CDF79EE3098B964C`；v2 调试签名验证通过；`versionCode 7 / versionName 1.1.4`。 |
+
+**未在本环境验证**：真实 `famelack.com` 在系统 VPN/魔法上网下 1.1.4 的页面加载/播放/退后台行为；真实站点的视频频道与 YouTube iframe 暂停逻辑；真实站点子页面加载失败不弹主页面提示的边界（代码按 `mainPageLoaded` 与主框架事件判断）；Pad 使用真实 `casting_tablet` AVD 的完整横屏流程（本次用手机镜像放大到 Pad 宽度验证布局）。
+
 ## 4. 未覆盖 / 需真机确认
 
 - 荣耀 Magic8 Pro 真机安装与运行（当前无连接真机）；重点确认：系统安装未知来源提示、音频输出路由/蓝牙、分屏/悬浮窗、长时间后台行为、系统深色模式。
-- 真实 famelack.com 页面的频道选择、播放与全屏行为，以及其真实页面在 App 退后台时是否确实停止声音；需在能访问该站点的网络下验证，并确认 1.0.1 的方向引导覆盖在真实页面上的表现（特别是播放器打开/关闭时手机横竖屏切换）。
+- 真实 famelack.com 页面的频道选择、播放、站点原生全屏和站点子页行为；1.1.4 移除 App 内代理后，需在开启系统 VPN/魔法上网的手机上验证页面加载、切到其他 App/锁屏后的声音持续、原生电台与电视互斥，以及站点视频/YouTube 嵌入的暂停逻辑。手机 WebView 159 上的页面渲染仍需用户安装后确认。
 - 真实 radioinfo 搜索结果的发现页两步勾选流程（1.1.0 使用本地 `/search` stub 验证）；需确认真实站点返回的 30 条结果在弹窗中的显示、滚动和勾选。
 - 通知权限拒绝路径、真机厂商省电策略下的长时间后台播放、蓝牙/耳机拔出和音频焦点抢占（模拟器已验证 Home/锁屏和媒体键控制）。
 - Activity 被系统回收后由服务重新连接（代码已实现 MediaController 重连；本次未做强制回收 Activity 的端到端验证）。
@@ -273,11 +299,21 @@ adb install -r .\app\build\outputs\apk\debug\app-debug.apk
 $env:LIVE_RADIOINFO_TEST = "1"
 .\gradlew.bat :app:testDebugUnitTest --tests "com.deepseed.casting.data.RadioInfoClientTest"
 
-# 4) 可选：WebView 自动全屏 / 方向引导 / 电视后台 / 发现页搜索 stub
+# 4) 可选：电视保活 / 后台播放 / 历史返回 / 方向引导 / 发现页搜索 stub
 node tools\famelack-test-server.js
-# 自动播放触发全屏：把 Famelack 地址改为 http://10.0.2.2:8765/?autoplay=1
+# 自动播放：把 Famelack 地址改为 http://10.0.2.2:8765/?autoplay=1
 # 方向引导验证：把 Famelack 地址改为 http://10.0.2.2:8765/portrait-gate
-# 电视后台验证：把 Famelack 地址改为 http://10.0.2.2:8765/，手动点 Play Channel
+# 电视保活/后台/历史验证：把 Famelack 地址改为 http://10.0.2.2:8765/，手动点 Play Channel
+# 后台验证：按 Home 后用 CDP 读 audio.currentTime；或查看 TvPlaybackService 是否 isForeground=true
+# 历史返回：在 WebView 页面内产生历史后按系统返回；到根节点再按返回查看退出确认
 # 发现页搜索 stub：把 RadioInfo 地址改为 http://10.0.2.2:8765，搜索任意关键词
 # 测试音频：http://10.0.2.2:8765/tone.wav（300 秒，可在导入页添加为 http://10.0.2.2:8765/tone.wav）
+
+# 5) 可选：1.1.4 真实 famelack / 系统 VPN / 诊断验证
+# 在系统里开启 VPN/魔法上网（不再有 App 内 WebView 代理设置）；Famelack 地址保持 https://famelack.com/
+# 设置 → 电视页诊断 → 「测试连接」；原生探测应显示 famelack.com 和 data.famelack.com 均 HTTP 200
+# 页面快照应显示 viewport 与 #app-content 高度均大于 0
+# 主页失败时：关闭系统 VPN 后重新进入电视页，确认弹出「看电视需要魔法上网」提示；点「魔法/VPN」应由系统浏览器打开链接
+# 模拟器需足够 guest RAM（例如 -memory 3072），否则 2 GB AVD 可能触发 lowmemorykiller
+# 本环境的 WebView 不使用模拟器 HTTP 代理；真实站点需用系统 VPN 验证
 ```

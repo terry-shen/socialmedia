@@ -1,7 +1,7 @@
 // 本地测试页：模拟 famelack.com 频道页里开始播放音频/视频。
 // 用法：node tools/famelack-test-server.js
 // 在模拟器里把 Famelack 地址设为 http://10.0.2.2:8765/?autoplay=1
-// 打开页面后音频自动开始播放，App 应自动进入全屏（隐藏标题栏、底部导航和系统栏）。
+// 打开页面后音频自动开始播放；1.1.4 起 App 不应自动全屏，测试应保留标题栏/底部导航并启动电视后台服务。
 const http = require('http');
 
 function toneWav(seconds, freq, sampleRate) {
@@ -45,7 +45,7 @@ const PAGE = `<!doctype html>
 </head>
 <body>
 <h1>CastWave TV Test</h1>
-<p>这是本地替代页面，用来验证 WebView 播放检测与自动全屏。点“Play Channel”开始播放。</p>
+<p>这是本地替代页面，用来验证 WebView 播放检测、保活与后台播放。点“Play Channel”开始播放。</p>
 <button id="play" onclick="startPlayback()">Play Channel</button>
 <button onclick="stopPlayback()">Stop</button>
 <div id="player" class="video-js">Player placeholder</div>
@@ -163,6 +163,38 @@ const SEARCH_PAGE = `<!doctype html>
 </body>
 </html>`;
 
+const UA_PAGE = `<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>CastWave UA Test</title></head>
+<body>
+<h1>CastWave UA Test</h1>
+<p>navigator.userAgent:</p>
+<pre id="ua"></pre>
+<script>
+  document.getElementById('ua').textContent = navigator.userAgent;
+</script>
+</body>
+</html>`;
+
+const BLANK_PAGE = `<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>CastWave Blank Test</title></head>
+<body></body>
+</html>`;
+
+const CONSOLE_ERROR_PAGE = `<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>CastWave Console Error Test</title></head>
+<body>
+<h1>Console Error Test</h1>
+<p>This page emits console warnings/errors for diagnostics verification.</p>
+<script>
+  console.warn('CastWave test warning', { source: 'test-server' });
+  console.error('CastWave test error', new Error('diagnostic-test'));
+</script>
+</body>
+</html>`;
+
 const server = http.createServer((req, res) => {
   if (req.url === '/tone.wav') {
     res.writeHead(200, {
@@ -195,6 +227,39 @@ const server = http.createServer((req, res) => {
       'Cache-Control': 'no-store'
     });
     res.end(SEARCH_PAGE);
+    return;
+  }
+  if (req.url === '/ua' || req.url.startsWith('/ua?')) {
+    res.writeHead(200, {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'no-store'
+    });
+    res.end(UA_PAGE);
+    return;
+  }
+  if (req.url === '/stall' || req.url.startsWith('/stall?')) {
+    res.writeHead(200, {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'no-store'
+    });
+    res.write('<!doctype html><html><body><h1>Stalling page</h1><p>This response never finishes.</p></body>');
+    // 故意不调用 res.end()，用于验证 App 的 20 秒加载超时兜底。
+    return;
+  }
+  if (req.url === '/blank' || req.url.startsWith('/blank?')) {
+    res.writeHead(200, {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'no-store'
+    });
+    res.end(BLANK_PAGE);
+    return;
+  }
+  if (req.url === '/console-error' || req.url.startsWith('/console-error?')) {
+    res.writeHead(200, {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'no-store'
+    });
+    res.end(CONSOLE_ERROR_PAGE);
     return;
   }
   res.writeHead(404, { 'Content-Type': 'text/plain' });
